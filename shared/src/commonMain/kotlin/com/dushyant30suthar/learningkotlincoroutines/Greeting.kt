@@ -9,7 +9,7 @@ class Greeting {
     private val platform = getPlatform()
 
     suspend fun greet(): String {
-        return generateGreeting()
+        return generateGreeting().await()
     }
 
     // Blocking operation
@@ -39,10 +39,14 @@ class Greeting {
         return "Dushyant"
     }
 
-    private fun generateSequence() = sequence {
+    private fun generateIntegerSequence() = sequence {
         println("Started : generateSequence")
         for (i in 1..90) {
             yield(i)
+            //This statement is not executed as yield has been called,
+            //It is suspended here (compiler supported mechanism)
+            //The following sentence gets called on invocation/iteration
+            println("Generating next sequence")
         }
         println("Completed : generateSequence")
     }
@@ -54,19 +58,19 @@ class Greeting {
      * */
     val scope = CoroutineScope(Dispatchers.Default)
 
-    private suspend fun generateGreeting(): String {
-        return scope.async {
-            // starts both operations in parallel.
-            val platformName = async { generatePlatformName() }
-            val userName = async { generateUserName() }
-            // waits till all operations complete in parallel not one after another
-            println("Started : Awaiting all")
-            val results = awaitAll(userName, platformName)
-            println("Completed : Awaiting all")
-            generateSequence().take(10).map {
-                "Greeting $it Hello! ${results[0]} on ${results[1]}"
-            }.joinToString("\n") { it }
-        }.await()
+    private fun generateGreeting() = scope.async {
+        // starts both operations in parallel.
+        val platformName = async { generatePlatformName() }
+        val userName = async { generateUserName() }
+        // waits till all operations complete in parallel not one after another
+        println("Started : Awaiting all")
+        val results = awaitAll(userName, platformName)
+        println("Completed : Awaiting all")
+        generateIntegerSequence().take(10).map {
+            println("Generated sequence $it")
+            "Greeting $it Hello! ${results[0]} on ${results[1]}"
+        }.joinToString("\n") { it }
     }
+
 
 }
